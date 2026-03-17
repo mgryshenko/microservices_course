@@ -1,4 +1,4 @@
-package com.mgryshenko.songs.errors.exceptions;
+package com.mgryshenko.songs.models;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 

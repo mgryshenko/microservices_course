@@ -1,10 +1,10 @@
 package com.mgryshenko.songs.errors;
 
-import com.mgryshenko.songs.errors.exceptions.ErrorDto;
+import com.mgryshenko.songs.errors.exceptions.InvalidCsvIdsLengthException;
+import com.mgryshenko.songs.errors.exceptions.InvalidIdFormatException;
+import com.mgryshenko.songs.models.ErrorDto;
 import com.mgryshenko.songs.errors.exceptions.SongAlreadyExistsException;
 import com.mgryshenko.songs.errors.exceptions.SongNotFoundException;
-import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.Path;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -39,52 +38,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(error, status);
     }
 
-    @ExceptionHandler(value = ConstraintViolationException.class)
-    public ResponseEntity<ErrorDto> handleValidationExceptions(ConstraintViolationException ex) {
-        HttpStatus status = HttpStatus.BAD_REQUEST;
-        ErrorDto error = new ErrorDto(
-                "Validation error",
-                collectFieldErrors(ex),
-                String.valueOf(status.value())
-        );
-
-        return new ResponseEntity<>(error, status);
+    @ExceptionHandler({
+            InvalidIdFormatException.class,
+            InvalidCsvIdsLengthException.class
+    })
+    public ResponseEntity<ErrorDto> badRequestException(Exception ex) {
+        return buildError(ex.getMessage(), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(value = SongNotFoundException.class)
     public ResponseEntity<ErrorDto> notFoundException(Exception ex) {
-        return simpleError(HttpStatus.NOT_FOUND, ex.getMessage());
+        return buildError(ex.getMessage(), HttpStatus.NOT_FOUND);
     }
 
     @ExceptionHandler(value = SongAlreadyExistsException.class)
     public ResponseEntity<ErrorDto> conflictException(Exception ex) {
-        return simpleError(HttpStatus.CONFLICT, ex.getMessage());
+        return buildError(ex.getMessage(), HttpStatus.CONFLICT);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDto> handleException(Exception ignored) {
-        return simpleError(HttpStatus.INTERNAL_SERVER_ERROR, "An error occurred on the server");
+        return buildError("An error occurred on the server", HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
-    private ResponseEntity<ErrorDto> simpleError(HttpStatus status, String message) {
+    private ResponseEntity<ErrorDto> buildError(String message, HttpStatus status) {
         ErrorDto error = new ErrorDto(message, null, String.valueOf(status.value()));
         return new ResponseEntity<>(error, status);
-    }
-
-    private Map<String, String> collectFieldErrors(ConstraintViolationException ex) {
-        Map<String, String> fieldDetails = new HashMap<>();
-
-        ex.getConstraintViolations().forEach(constraintViolation -> {
-            String field = null;
-            for (Path.Node node : constraintViolation.getPropertyPath()) {
-                field = node.getName();
-            }
-            if (field != null) {
-                fieldDetails.put(field, constraintViolation.getMessage());
-            }
-        });
-
-        return fieldDetails;
     }
 
     private Map<String, String> collectFieldErrors(MethodArgumentNotValidException ex) {

@@ -1,5 +1,7 @@
 package com.mgryshenko.songs.services;
 
+import com.mgryshenko.songs.errors.exceptions.InvalidCsvIdsLengthException;
+import com.mgryshenko.songs.errors.exceptions.InvalidIdFormatException;
 import com.mgryshenko.songs.errors.exceptions.SongAlreadyExistsException;
 import com.mgryshenko.songs.errors.exceptions.SongNotFoundException;
 import com.mgryshenko.songs.models.DeleteRequest;
@@ -8,11 +10,13 @@ import com.mgryshenko.songs.models.SongEntity;
 import com.mgryshenko.songs.models.SongIdDto;
 import com.mgryshenko.songs.models.SongIdsDto;
 import com.mgryshenko.songs.repositories.SongRepository;
-import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 @Service
 public class SongService {
@@ -36,14 +40,13 @@ public class SongService {
     }
 
     public SongDto getSongById(String id) {
-        return songRepository.findById(Long.valueOf(id))
+        return songRepository.findById(parseId(id))
                 .map(this::toDto)
                 .orElseThrow(() -> new SongNotFoundException(id));
     }
 
-    public SongIdsDto deleteAll(@Valid DeleteRequest deletes) {
-        List<Long> idsToDelete = deletes.getId().stream()
-                .map(Long::valueOf)
+    public SongIdsDto deleteAll(DeleteRequest deletes) {
+        List<Long> idsToDelete = parseIds(deletes.getId()).stream()
                 .map(songRepository::findById)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
@@ -75,5 +78,33 @@ public class SongService {
         dto.setDuration(entity.getDuration());
         dto.setYear(entity.getYear());
         return dto;
+    }
+
+    private List<Long> parseIds(String csvIds) {
+        String csv = Objects.requireNonNullElse(csvIds, "");
+        if (csv.length() > 200) {
+            throw InvalidCsvIdsLengthException.invalidLength(csv.length());
+        }
+
+        List<Long> ids = new ArrayList<>();
+        for (String id : csv.split(",")) {
+            ids.add(parseId(id, InvalidCsvIdsLengthException::invalidFormat));
+        }
+        return ids;
+    }
+
+    private Long parseId(String id) {
+        return parseId(id, InvalidIdFormatException::new);
+    }
+
+    private Long parseId(String id, Function<String, RuntimeException> exceptionBuilder) {
+        try {
+            long value = Long.parseLong(id);
+            if (value > 0) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {}
+
+        throw exceptionBuilder.apply(id);
     }
 }

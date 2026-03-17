@@ -5,7 +5,6 @@ import com.mgryshenko.songs.models.SongDto;
 import com.mgryshenko.songs.models.SongIdDto;
 import com.mgryshenko.songs.models.SongIdsDto;
 import com.mgryshenko.songs.services.SongService;
-import com.mgryshenko.songs.validation.ValidId;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,12 +31,12 @@ public class SongController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SongDto> getById(@PathVariable @ValidId String id) {
+    public ResponseEntity<SongDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(songService.getSongById(id));
     }
 
     @DeleteMapping
-    public ResponseEntity<SongIdsDto> delete(@Valid DeleteRequest deleteRequest) {
+    public ResponseEntity<SongIdsDto> delete(DeleteRequest deleteRequest) {
         return ResponseEntity.ok(songService.deleteAll(deleteRequest));
     }
 }

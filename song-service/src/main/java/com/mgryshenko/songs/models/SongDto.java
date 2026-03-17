@@ -12,20 +12,20 @@ public class SongDto {
     @NotNull
     @Min(value = 0, message = "ID should be a positive integer number")
     private Long id;
-    @NotNull
-    @Size(min = 1, max = 100, message = "Should not be empty or exceed 100 characters")
+    @NotNull(message = "Song name is required")
+    @Size(min = 1, max = 100, message = "Song name must be between 1 and 100 characters")
     private String name;
-    @NotNull
-    @Size(min = 1, max = 100, message = "Should not be empty or exceed 100 characters")
+    @NotNull(message = "Artist name is required")
+    @Size(min = 1, max = 100, message = "Artist name must be between 1 and 100 characters")
     private String artist;
-    @NotNull
-    @Size(min = 1, max = 100, message = "Should not be empty or exceed 100 characters")
+    @NotNull(message = "Album name is required")
+    @Size(min = 1, max = 100, message = "Album name must be between 1 and 100 characters")
     private String album;
-    @NotNull
-    @Pattern(regexp = "^\\d+:[0-5][0-9]$", message = "Duration should have 'mm:ss' format with leading zeroes")
+    @NotNull(message = "Duration is required")
+    @Pattern(regexp = "^\\d+:[0-5][0-9]$", message = "Duration must be in mm:ss format with leading zeros")
     private String duration;
-    @NotNull
-    @Pattern(regexp = "^(19|20)\\d{2}", message = "Year should be between 1900-2099")
+    @NotNull(message = "Year is required")
+    @Pattern(regexp = "^(19|20)\\d{2}", message = "Year must be between 1900 and 2099")
     private String year;
 
     public Long getId() {
