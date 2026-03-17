@@ -7,11 +7,15 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class SongGateway {
 
-    private static final String CREATE_SONG_PATH = "/songs";
+    private static final String SONGS_BASE_PATH = "/songs";
 
     @Value("${song-service.baseUrl}")
     private String baseUrl;
@@ -28,6 +32,20 @@ public class SongGateway {
 
         HttpEntity<SongRequest> entity = new HttpEntity<>(song, headers);
 
-        restTemplate.postForObject(baseUrl + CREATE_SONG_PATH, entity, Void.class);
+        restTemplate.postForObject(baseUrl + SONGS_BASE_PATH, entity, Void.class);
+    }
+
+    public void deleteAll(List<Long> ids) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        String csvIds = ids.stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+        String deleteUrl = UriComponentsBuilder.fromUriString(baseUrl + SONGS_BASE_PATH)
+                .queryParam("id", csvIds)
+                .toUriString();
+
+        restTemplate.delete(deleteUrl);
     }
 }

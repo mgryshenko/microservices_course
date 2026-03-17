@@ -2,10 +2,11 @@ package com.mgryshenko.resource_service.services;
 
 import com.mgryshenko.resource_service.errors.exceptions.FileMetadataException;
 import com.mgryshenko.resource_service.errors.exceptions.FileReadingException;
+import com.mgryshenko.resource_service.errors.exceptions.InvalidCsvIdsLengthException;
+import com.mgryshenko.resource_service.errors.exceptions.InvalidIdFormatException;
 import com.mgryshenko.resource_service.errors.exceptions.ResourceNotFoundException;
 import com.mgryshenko.resource_service.gateway.SongGateway;
 import com.mgryshenko.resource_service.models.DeleteRequest;
-import com.mgryshenko.resource_service.models.ResourceDto;
 import com.mgryshenko.resource_service.models.ResourceEntity;
 import com.mgryshenko.resource_service.models.ResourceIdDto;
 import com.mgryshenko.resource_service.models.ResourceIds;
@@ -19,16 +20,18 @@ import org.apache.tika.sax.BodyContentHandler;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 @Service
 public class ResourceService {
 
-    private static final String FILENAME_PATTERN = "%d.mp3";
     private static final String CONTENT_TYPE_KEY = "Content-Type";
     private static final String CONTENT_TYPE_VALUE = "audio/mpeg";
     private static final String TITLE_KEY = "dc:title";
@@ -64,27 +67,25 @@ public class ResourceService {
         return new  ResourceIdDto(saved.getId());
     }
 
-    public ResourceDto getResource(String id) {
-        ResourceEntity entity = resourceRepository.findById(Long.valueOf(id))
+    public byte[] getResource(String id) {
+        ResourceEntity entity = resourceRepository.findById(parseId(id))
                 .orElseThrow(() -> new ResourceNotFoundException(id));
 
-        return new ResourceDto(buildFileName(entity.getId()), entity.getData(), entity.getSize());
-    }
-
-    private String buildFileName(Long id) {
-        return FILENAME_PATTERN.formatted(id);
+        return entity.getData();
     }
 
     public ResourceIds deleteAll(DeleteRequest deletes) {
-        List<Long> idsToDelete = deletes.getId().stream()
-                .map(Long::valueOf)
+        List<Long> idsToDelete = parseIds(deletes.getId()).stream()
                 .map(resourceRepository::findById)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .map(ResourceEntity::getId)
                 .toList();
 
-        resourceRepository.deleteAllById(idsToDelete);
+        if (!idsToDelete.isEmpty()) {
+            resourceRepository.deleteAllById(idsToDelete);
+            songGateway.deleteAll(idsToDelete);
+        }
 
         return new ResourceIds(idsToDelete);
     }
@@ -146,5 +147,33 @@ public class ResourceService {
         int minutes = totalSeconds / 60;
         int secs = totalSeconds % 60;
         return String.format("%02d:%02d", minutes, secs);
+    }
+
+    private List<Long> parseIds(String csvIds) {
+        String csv = Objects.requireNonNullElse(csvIds, "");
+        if (csv.length() > 200) {
+            throw InvalidCsvIdsLengthException.invalidLength(csv.length());
+        }
+
+        List<Long> ids = new ArrayList<>();
+        for (String id : csv.split(",")) {
+            ids.add(parseId(id, InvalidCsvIdsLengthException::invalidFormat));
+        }
+        return ids;
+    }
+
+    private Long parseId(String id) {
+        return parseId(id, InvalidIdFormatException::new);
+    }
+
+    private Long parseId(String id, Function<String, RuntimeException> exceptionBuilder) {
+        try {
+            long value = Long.parseLong(id);
+            if (value > 0) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {}
+
+        throw exceptionBuilder.apply(id);
     }
 }
